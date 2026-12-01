@@ -1,0 +1,26 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Subscription Packages & Moyasar/StreamPay Checkout Initiation"
+covers = ["R2.1"]
+after = ["1.3"]
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Idempotent Payment Webhooks, Manual/Early Renewal & Package History"
+covers = ["R2.2"]
+after = [1]
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Daily 08:00 AM Subscription Expiry Reminders (7d/3d) & Expiration Job"
+covers = ["R2.3"]
+after = [2]
+risk = "medium"
+refine = true

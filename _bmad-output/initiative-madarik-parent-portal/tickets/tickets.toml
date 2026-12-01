@@ -1,0 +1,70 @@
+[[epic]]
+id = 1
+slug = "epic-01-monorepo-auth-rbac"
+title = "Monorepo Scaffold, Sanctum Auth, +972 Geofencing & 5-Role RBAC"
+description = "Laravel 13 + Next.js RTL monorepo, Docker Compose, unified login/register/OTP, and strict RBAC + X-Active-Child-Id ownership middleware."
+covers = ["R1"]
+
+[[epic]]
+id = 2
+slug = "epic-02-subscriptions-payments"
+title = "Subscription Packages, Moyasar/StreamPay Webhooks & Expiry Reminders"
+description = "Individual/school package browsing, idempotent signed payment webhooks, manual/early renewal, package history, and 08:00 AM 7d/3d/0d jobs."
+covers = ["R2"]
+after = [{ epic = 1, needs = "Sanctum auth and accounts table" }]
+
+[[epic]]
+id = 3
+slug = "epic-03-child-sub-accounts"
+title = "Unlimited Child Sub-Accounts, Dynamic Age & Soft Deactivation Snapshot"
+description = "Create/edit/toggle/switch unlimited children with dynamic DOB age/group calculation (5-15) and prior-state snapshot."
+covers = ["R3"]
+after = [{ epic = 1, needs = "accounts and X-Active-Child-Id middleware" }, { epic = 2, needs = "active paid subscription guard" }]
+
+[[epic]]
+id = 4
+slug = "epic-04-story-library-reading"
+title = "Leveled Story Library, Contabo S3 Download-Only PDFs & Reading Tracking"
+description = "Role/package-filtered story library, Cover+Thumbnail+text/image blocks, S3 attachment PDFs, and reading_activities logging."
+covers = ["R4"]
+after = [{ epic = 1, needs = "RBAC and S3 config" }, { epic = 2, needs = "active subscription package age_groups" }, { epic = 3, needs = "active child context" }]
+
+[[epic]]
+id = 5
+slug = "epic-05-quizzes-badges"
+title = "Comprehension Quizzes & Automatic Milestone Badges"
+description = "MCQ (4-opt) and T&F quizzes, attempt/highest-score tracking, and queued duplicate-free user_badges awards."
+covers = ["R5"]
+after = [{ epic = 4, needs = "stories and reading context" }]
+
+[[epic]]
+id = 6
+slug = "epic-06-parent-analytics-excel"
+title = "Parent Supervisory Analytics & Streaming Excel Report Export"
+description = "Child results KPIs + records table (P-23), all-children summary cards (P-24), and streaming .xlsx export."
+covers = ["R6"]
+after = [{ epic = 3, needs = "children" }, { epic = 4, needs = "reading_activities" }, { epic = 5, needs = "quiz_attempts and user_badges" }]
+
+[[epic]]
+id = 7
+slug = "epic-07-settings-notifications"
+title = "Parent Account Settings & In-App Notifications"
+description = "Password change, logout, soft account deactivation with child-state snapshot (P-31), and in-app notification center (P-32)."
+covers = ["R7"]
+after = [{ epic = 1, needs = "Sanctum auth" }, { epic = 3, needs = "children pre_parent_deactivation_status" }]
+
+[[epic]]
+id = 8
+slug = "epic-08-visitor-school-student"
+title = "Visitor Free Stories, School Student Portal & Age-Group Library Filter"
+description = "Unauthenticated Visitor access to active free stories/PDFs, full School Student portal (BR-SCHOOL-NEW3, BR-QUIZ-11, BR-SUB-NEW2), and P-20 age-group filter tab."
+covers = ["R4", "R5"]
+after = [{ epic = 4, needs = "stories and reading_activities" }, { epic = 5, needs = "quizzes and attempts" }]
+
+[[epic]]
+id = 9
+slug = "epic-09-admin-content-schools"
+title = "Admin Content Management, School Batch Imports & Retroactive Badges"
+description = "Admin CRUD for stories/blocks/quizzes (BR-STORY-13, BR-STORY-NEW4), school student batch/Excel imports (BR-SCHOOL-NEW3), and badge management (BR-BADGE-04)."
+covers = ["R4", "R5"]
+after = [{ epic = 1, needs = "Admin RBAC" }, { epic = 4, needs = "stories" }, { epic = 5, needs = "badges" }]

@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies & build outputs
+node_modules/
+vendor/
+.next/
+dist/
+build/
+out/
+
+# Test & coverage artifacts
+test-results/
+playwright-report/
+.phpunit.result.cache
+coverage/
+
+# Laravel storage & caches
+apps/backend/storage/logs/*.log
+apps/backend/storage/framework/cache/data/*
+apps/backend/storage/framework/sessions/*
+apps/backend/storage/framework/views/*
+apps/backend/bootstrap/cache/*.php
+
+# OS
+.DS_Store
+Thumbs.db

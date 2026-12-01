@@ -1,0 +1,17 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Comprehension Quizzes (MCQ & T&F), Attempts & Highest Score Tracking"
+covers = ["R5.1"]
+after = ["4.2"]
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Automatic Milestone Badges (user_badges) & Retroactive Award Job"
+covers = ["R5.2"]
+after = [1]
+risk = "medium"
+refine = true

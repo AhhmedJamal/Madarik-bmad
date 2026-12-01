@@ -1,0 +1,17 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Child Results KPIs & All-Children Supervisory Dashboard (P-23 & P-24)"
+covers = ["R6.1"]
+after = ["3.2", "4.2", "5.2"]
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Streaming Excel Report Export for Active Child (AC-11)"
+covers = ["R6.2"]
+after = [1]
+risk = "low"
+refine = true
