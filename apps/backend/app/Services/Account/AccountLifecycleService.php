@@ -13,7 +13,12 @@ class AccountLifecycleService
     public function deactivate(Account $account): void
     {
         DB::transaction(function () use ($account): void {
-            $children = $account->children()->lockForUpdate()->get();
+            $locked = Account::query()->whereKey($account->id)->lockForUpdate()->first();
+            if (! $locked || $locked->status === 'deactivated') {
+                return;
+            }
+
+            $children = $locked->children()->lockForUpdate()->get();
 
             foreach ($children as $child) {
                 $child->update([
@@ -22,12 +27,12 @@ class AccountLifecycleService
                 ]);
             }
 
-            $account->update([
+            $locked->update([
                 'status' => 'deactivated',
                 'last_active_child_id' => null,
             ]);
 
-            $account->tokens()->delete();
+            $locked->tokens()->delete();
         });
     }
 

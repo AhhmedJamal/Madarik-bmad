@@ -33,14 +33,21 @@ class AccountController extends Controller
         $account = $request->user();
         $validated = $request->validated();
 
-        $updates = ['username' => $validated['username']];
+        $updates = [];
+        if (array_key_exists('username', $validated)) {
+            $updates['username'] = $validated['username'];
+        }
         if (array_key_exists('phone', $validated)) {
             $updates['phone'] = $validated['phone'];
         }
 
-        $account->update($updates);
+        if ($updates !== []) {
+            $account->update($updates);
+        }
 
-        return ApiResponse::success($this->formatProfile($account->fresh()), 'تم تحديث بيانات الحساب بنجاح');
+        $account->refresh();
+
+        return ApiResponse::success($this->formatProfile($account), 'تم تحديث بيانات الحساب بنجاح');
     }
 
     public function updatePassword(UpdateAccountPasswordRequest $request): JsonResponse

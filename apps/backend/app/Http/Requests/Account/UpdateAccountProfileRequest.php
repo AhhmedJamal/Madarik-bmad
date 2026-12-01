@@ -12,12 +12,24 @@ class UpdateAccountProfileRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('username')) {
+            $this->merge(['username' => trim((string) $this->input('username'))]);
+        }
+
+        if ($this->has('phone')) {
+            $this->merge(['phone' => preg_replace('/\s+/', '', (string) $this->input('phone'))]);
+        }
+    }
+
     public function rules(): array
     {
         $accountId = $this->user()?->id;
 
         return [
             'username' => [
+                'sometimes',
                 'required',
                 'string',
                 'min:3',
@@ -27,6 +39,7 @@ class UpdateAccountProfileRequest extends FormRequest
             'phone' => [
                 'sometimes',
                 'string',
+                'min:6',
                 'max:20',
                 Rule::unique('accounts', 'phone')->ignore($accountId),
                 function (string $attribute, mixed $value, \Closure $fail): void {

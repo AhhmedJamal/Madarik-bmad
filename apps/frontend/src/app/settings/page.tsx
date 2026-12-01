@@ -48,8 +48,8 @@ export default function SettingsPage() {
         }
         if (status === 200 && body.success && body.data) {
           setProfile(body.data);
-          setUsername(body.data.username);
-          setPhone(body.data.phone);
+          setUsername(body.data.username ?? "");
+          setPhone(body.data.phone ?? "");
         } else {
           setProfileMsg({ type: "error", text: body.message || "تعذر جلب بيانات الحساب." });
         }
@@ -83,6 +83,11 @@ export default function SettingsPage() {
         method: "PATCH",
         body: JSON.stringify(parsed.data),
       });
+      if (status === 401) {
+        localStorage.removeItem("madarik_token");
+        router.push("/login");
+        return;
+      }
       if (status === 200 && body.success && body.data) {
         setProfile(body.data);
         setProfileMsg({ type: "success", text: body.message || "تم تحديث بيانات الحساب بنجاح." });
@@ -117,6 +122,11 @@ export default function SettingsPage() {
         method: "PATCH",
         body: JSON.stringify(parsed.data),
       });
+      if (status === 401) {
+        localStorage.removeItem("madarik_token");
+        router.push("/login");
+        return;
+      }
       if (status === 200 && body.success) {
         setCurrentPassword("");
         setPassword("");
@@ -283,7 +293,7 @@ export default function SettingsPage() {
               </form>
             </section>
 
-            {(!profile || profile.role === "parent" || profile.role === "free_client") && (
+            {(profile?.role === "parent" || profile?.role === "free_client") && (
               <section className="bg-red-50 border border-red-200 rounded-xl p-5 space-y-3">
                 <h2 className="font-heading font-bold text-lg text-status-danger">منطقة الخطر — تعطيل الحساب</h2>
                 <p className="text-sm text-red-900">
