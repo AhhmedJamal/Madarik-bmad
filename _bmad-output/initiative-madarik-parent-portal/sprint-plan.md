@@ -4,8 +4,8 @@ initiative: "initiative-madarik-parent-portal"
 updated: "2026-12-01"
 total_epics: 7
 total_stories: 16
-done_stories: 13
-todo_stories: 3
+done_stories: 16
+todo_stories: 0
 ---
 
 # Sprint Plan — Madarik Al-Qira'a (Parent Portal B2C)
@@ -54,6 +54,6 @@ Goal: Complete MCQ/T&F quizzes (`P-22`, `P-25`), automatic milestone badges (`us
 | `5.1` | [Comprehension Quizzes (MCQ & T&F), Attempts & Highest Score Tracking](tickets/epic-05-quizzes-badges/tickets/story-comprehension-quizzes-attempts.md) | `4.2` | Epic 5 | `done` |
 | `5.2` | [Automatic Milestone Badges (user_badges) & Retroactive Award Job](tickets/epic-05-quizzes-badges/tickets/story-automatic-milestone-badges.md) | `5.1` | Epic 5 | `done` |
 | `6.1` | [Child Results KPIs & All-Children Supervisory Dashboard (P-23 & P-24)](tickets/epic-06-parent-analytics-excel/tickets/story-child-all-children-results-dashboard.md) | `3.2`, `4.2`, `5.2` | Epic 6 | `done` |
-| `6.2` | [Streaming Excel Report Export for Active Child (AC-11)](tickets/epic-06-parent-analytics-excel/tickets/story-streaming-excel-report-export.md) | `6.1` | Epic 6 | `todo` |
-| `7.1` | [Parent Account Settings & Soft Deactivation with Child Snapshot (P-31)](tickets/epic-07-settings-notifications/tickets/story-parent-settings-soft-deactivation.md) | `1.3`, `3.2` | Epic 7 | `todo` |
-| `7.2` | [In-App Notification Center, Topbar Bell & Mark-as-Read (P-32)](tickets/epic-07-settings-notifications/tickets/story-in-app-notifications-center.md) | `1.3` | Epic 7 | `todo` |
+| `6.2` | [Streaming Excel Report Export for Active Child (AC-11)](tickets/epic-06-parent-analytics-excel/tickets/story-streaming-excel-report-export.md) | `6.1` | Epic 6 | `done` |
+| `7.1` | [Parent Account Settings & Soft Deactivation with Child Snapshot (P-31)](tickets/epic-07-settings-notifications/tickets/story-parent-settings-soft-deactivation.md) | `1.3`, `3.2` | Epic 7 | `done` |
+| `7.2` | [In-App Notification Center, Topbar Bell & Mark-as-Read (P-32)](tickets/epic-07-settings-notifications/tickets/story-in-app-notifications-center.md) | `1.3` | Epic 7 | `done` |

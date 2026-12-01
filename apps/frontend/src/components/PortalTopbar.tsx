@@ -18,6 +18,7 @@ export default function PortalTopbar({ badgesCount }: { badgesCount?: number }) 
   const router = useRouter();
   const [children, setChildren] = useState<ChildSummary[]>([]);
   const [activeId, setActiveId] = useState<string>("");
+  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -31,8 +32,26 @@ export default function PortalTopbar({ badgesCount }: { badgesCount?: number }) 
         }
       })
       .catch(() => {});
+
+    apiRequest<{ unread_count: number }>("/notifications?per_page=1")
+      .then(({ status, body }) => {
+        if (mounted && status === 200 && body.success && body.data) {
+          setUnreadCount(body.data.unread_count ?? 0);
+        }
+      })
+      .catch(() => {});
+
+    const handleNotifUpdate = (e: Event) => {
+      const custom = e as CustomEvent<number>;
+      if (typeof custom.detail === "number") {
+        setUnreadCount(custom.detail);
+      }
+    };
+    window.addEventListener("madarik:notifications-updated", handleNotifUpdate);
+
     return () => {
       mounted = false;
+      window.removeEventListener("madarik:notifications-updated", handleNotifUpdate);
     };
   }, []);
 
@@ -79,8 +98,16 @@ export default function PortalTopbar({ badgesCount }: { badgesCount?: number }) 
           </select>
         )}
 
-        <Link href="/notifications" aria-label="الإشعارات" className="text-lg">
-          🔔
+        <Link href="/notifications" aria-label="الإشعارات" className="relative text-lg inline-flex items-center">
+          <span aria-hidden="true">🔔</span>
+          {unreadCount > 0 && (
+            <span
+              data-testid="topbar-unread-count"
+              className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-status-danger text-white text-[10px] font-bold flex items-center justify-center"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </Link>
 
         <div className="flex flex-col items-center">

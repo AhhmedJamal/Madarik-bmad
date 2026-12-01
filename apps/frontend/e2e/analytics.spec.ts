@@ -138,4 +138,106 @@ test.describe('Child Analytics & All-Children Results (/results, /results/childr
     await expect(page).toHaveURL(/\/results$/);
     await expect(page.getByRole('heading', { name: /نتائج الطفل — الأحدث نشاطاً/ })).toBeVisible();
   });
+
+  test('triggers authenticated Excel (.xlsx) export from /results', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('madarik_token', 'test-token-123');
+      localStorage.setItem('madarik_active_child_id', '1');
+    });
+
+    await page.route(/\/api\/v1\/children$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: [{ id: 1, name: 'ليلى', age: 8, age_group: '5-9', is_active: true, badges_count: 1 }],
+          message: 'OK',
+        }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/results\/child(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            child: { id: 1, name: 'ليلى', age: 8, age_group: '5-9', badges_count: 1 },
+            kpis: { stories_read: 1, quizzes_completed: 1, average_score: 100, earned_badges: 1 },
+            records: [],
+          },
+          message: 'OK',
+        }),
+      });
+    });
+
+    let exportHeaders: Record<string, string> = {};
+    let exportUrl = '';
+    await page.route(/\/api\/v1\/results\/child\/export(\?.*)?$/, async (route) => {
+      exportHeaders = route.request().headers();
+      exportUrl = route.request().url();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: {
+          'Content-Disposition': 'attachment; filename="child-results-1.xlsx"',
+        },
+        body: Buffer.from('PK\x03\x04dummyxlsx'),
+      });
+    });
+
+    await page.goto('/results');
+    await page.getByLabel('تصفية حسب المستوى').fill('المستوى 1');
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'تصدير Excel (.xlsx)' }).click();
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toBe('child-results-1.xlsx');
+    expect(new URL(exportUrl).searchParams.get('level')).toBe('المستوى 1');
+    expect(exportHeaders['authorization']).toBe('Bearer test-token-123');
+    expect(exportHeaders['x-active-child-id']).toBe('1');
+  });
+
+  test('displays error feedback when Excel export fails', async ({ page }) => {
+    await page.route(/\/api\/v1\/children$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: [], message: 'OK' }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/results\/child(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            child: { id: 1, name: 'ليلى', age: 8, age_group: '5-9', badges_count: 1 },
+            kpis: { stories_read: 1, quizzes_completed: 1, average_score: 100, earned_badges: 1 },
+            records: [],
+          },
+          message: 'OK',
+        }),
+      });
+    });
+
+    await page.route(/\/api\/v1\/results\/child\/export(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: false, message: 'فشل التصدير' }),
+      });
+    });
+
+    await page.goto('/results');
+    const exportBtn = page.getByRole('button', { name: 'تصدير Excel (.xlsx)' });
+    await exportBtn.click();
+
+    await expect(page.getByText('فشل التصدير')).toBeVisible();
+    await expect(exportBtn).toBeEnabled();
+  });
 });

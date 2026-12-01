@@ -11,6 +11,9 @@ use App\Support\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ResultController extends Controller
 {
@@ -213,5 +216,110 @@ class ResultController extends Controller
         return ApiResponse::success([
             'children' => $summaries,
         ], 'تم جلب ملخص نتائج جميع الأطفال بنجاح');
+    }
+
+    /**
+     * AC-11 (P-23): Stream active child's filtered results as a valid .xlsx attachment.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $account = $request->user();
+        /** @var Child $activeChild */
+        $activeChild = $request->attributes->get('active_child');
+
+        $validated = $request->validate([
+            'level' => ['nullable', 'string', 'max:100'],
+            'outcome' => ['nullable', 'string', 'max:100'],
+            'indicator' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $filename = "child-results-{$activeChild->id}.xlsx";
+
+        return response()->streamDownload(function () use ($account, $activeChild, $validated): void {
+            $writer = new Writer();
+            $writer->openToFile('php://output');
+
+            $writer->addRow(Row::fromValues([
+                'عنوان القصة',
+                'المستوى',
+                'المخرج',
+                'المؤشر',
+                'حالة القراءة',
+                'عدد المحاولات',
+                'أعلى نتيجة (%)',
+                'تاريخ آخر نشاط',
+            ]));
+
+            ReadingActivity::query()
+                ->with('story')
+                ->where('account_id', $account->id)
+                ->where('child_id', $activeChild->id)
+                ->whereHas('story', function ($q) use ($validated): void {
+                    if (isset($validated['level']) && $validated['level'] !== '') {
+                        $q->where('level_name', $validated['level']);
+                    }
+                    if (isset($validated['outcome']) && $validated['outcome'] !== '') {
+                        $q->where('outcome_name', $validated['outcome']);
+                    }
+                    if (isset($validated['indicator']) && $validated['indicator'] !== '') {
+                        $q->where('indicator_name', $validated['indicator']);
+                    }
+                })
+                ->orderBy('id')
+                ->chunkById(200, function ($activities) use ($account, $activeChild, $writer): void {
+                    $storyIds = $activities->pluck('story_id')->unique()->values()->all();
+                    $attemptsByStory = $storyIds === []
+                        ? collect()
+                        : QuizAttempt::query()
+                            ->where('account_id', $account->id)
+                            ->where('child_id', $activeChild->id)
+                            ->where('status', 'completed')
+                            ->whereIn('story_id', $storyIds)
+                            ->get()
+                            ->groupBy('story_id');
+
+                    foreach ($activities as $activity) {
+                        $storyAttempts = $attemptsByStory->get($activity->story_id, collect());
+                        $highestPercentage = $storyAttempts->max('percentage');
+                        $lastActivity = collect([
+                            $activity->completed_at,
+                            $activity->started_at,
+                            $activity->updated_at,
+                            $storyAttempts->max('completed_at'),
+                        ])->filter()->max();
+
+                        $statusText = match ($activity->status) {
+                            'completed' => 'مكتملة',
+                            'in_progress', 'started' => 'قيد القراءة',
+                            default => (string) $activity->status,
+                        };
+
+                        $writer->addRow(Row::fromValues([
+                            $this->sanitizeSpreadsheetCell($activity->story?->title ?? 'قصة'),
+                            $this->sanitizeSpreadsheetCell($activity->story?->level_name ?? ''),
+                            $this->sanitizeSpreadsheetCell($activity->story?->outcome_name ?? ''),
+                            $this->sanitizeSpreadsheetCell($activity->story?->indicator_name ?? ''),
+                            $statusText,
+                            $storyAttempts->count(),
+                            $highestPercentage !== null ? round((float) $highestPercentage, 2) : 'لم يُحل',
+                            $lastActivity ? $lastActivity->format('Y-m-d H:i:s') : '',
+                        ]));
+                    }
+                });
+
+            $writer->close();
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function sanitizeSpreadsheetCell(?string $value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str) === 1) {
+            return "'" . $str;
+        }
+
+        return $str;
     }
 }

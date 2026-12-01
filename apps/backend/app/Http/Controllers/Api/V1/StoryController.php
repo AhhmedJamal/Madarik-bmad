@@ -17,9 +17,11 @@ class StoryController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $account = $request->user();
-        $activeChild = $request->attributes->get('active_child');
-        [$activeSub, $allowedAgeGroups] = $this->resolveAccessContext($account);
+        $ctx = $this->resolveViewerContext($request);
+        if ($ctx instanceof JsonResponse) {
+            return $ctx;
+        }
+        [$account, $activeChild, $activeSub, $allowedAgeGroups] = $ctx;
 
         $query = Story::query()->where('is_active', true);
 
@@ -40,15 +42,19 @@ class StoryController extends Controller
 
         $stories = $query->orderBy('sort_order')->orderBy('id')->get();
 
-        $activities = ReadingActivity::query()
-            ->where('account_id', $account->id)
-            ->when($activeChild, fn ($q) => $q->where('child_id', $activeChild->id))
-            ->whereIn('story_id', $stories->pluck('id'))
-            ->get()
-            ->keyBy('story_id');
+        $activities = $account
+            ? ReadingActivity::query()
+                ->where('account_id', $account->id)
+                ->when($activeChild, fn ($q) => $q->where('child_id', $activeChild->id))
+                ->whereIn('story_id', $stories->pluck('id'))
+                ->get()
+                ->keyBy('story_id')
+            : collect();
 
         $payload = $stories->map(function (Story $story) use ($account, $activeSub, $allowedAgeGroups, $activities) {
-            $isLocked = $this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups);
+            $isLocked = $account
+                ? $this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups)
+                : $story->access_type !== 'free';
             $activity = $activities->get($story->id);
 
             return [
@@ -80,17 +86,26 @@ class StoryController extends Controller
             return ApiResponse::error('القصة غير متاحة.', 404);
         }
 
-        $account = $request->user();
-        /** @var Child|null $activeChild */
-        $activeChild = $request->attributes->get('active_child');
-        [$activeSub, $allowedAgeGroups] = $this->resolveAccessContext($account);
-        $isLocked = $this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups);
+        $ctx = $this->resolveViewerContext($request);
+        if ($ctx instanceof JsonResponse) {
+            return $ctx;
+        }
+        [$account, $activeChild, $activeSub, $allowedAgeGroups] = $ctx;
+        $isLocked = $account
+            ? $this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups)
+            : $story->access_type !== 'free';
 
-        $activity = ReadingActivity::query()
-            ->where('account_id', $account->id)
-            ->when($activeChild, fn ($q) => $q->where('child_id', $activeChild->id))
-            ->where('story_id', $story->id)
-            ->first();
+        if (! $account && $isLocked) {
+            return ApiResponse::error('غير مصرح للزائر بالوصول إلى هذه القصة المدفوعة — يرجى تسجيل الدخول أو الاشتراك.', 403);
+        }
+
+        $activity = $account
+            ? ReadingActivity::query()
+                ->where('account_id', $account->id)
+                ->when($activeChild, fn ($q) => $q->where('child_id', $activeChild->id))
+                ->where('story_id', $story->id)
+                ->first()
+            : null;
 
         return ApiResponse::success([
             'id' => $story->id,
@@ -156,10 +171,17 @@ class StoryController extends Controller
             return ApiResponse::error('القصة غير متاحة.', 404);
         }
 
-        $account = $request->user();
-        [$activeSub, $allowedAgeGroups] = $this->resolveAccessContext($account);
+        $ctx = $this->resolveViewerContext($request);
+        if ($ctx instanceof JsonResponse) {
+            return $ctx;
+        }
+        [$account, , $activeSub, $allowedAgeGroups] = $ctx;
 
-        if ($this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups)) {
+        $isLocked = $account
+            ? $this->isStoryLocked($story, $account, $activeSub, $allowedAgeGroups)
+            : $story->access_type !== 'free';
+
+        if ($isLocked) {
             return ApiResponse::error('غير مصرح لك بتحميل هذه القصة — يرجى الاشتراك.', 403);
         }
 
@@ -219,5 +241,48 @@ class StoryController extends Controller
         }
 
         return $activeSub === null || ! in_array($story->age_group, $allowedAgeGroups, true);
+    }
+
+    private function resolveParentActiveChild(Request $request, Account $account): Child|JsonResponse
+    {
+        $childId = $request->header('X-Active-Child-Id') ?? $account->last_active_child_id;
+
+        if (! $childId) {
+            return ApiResponse::error('يرجى تحديد الطفل النشط للمتابعة.', 403);
+        }
+
+        $child = Child::query()->find($childId);
+
+        if (! $child) {
+            return ApiResponse::error('حساب الطفل غير موجود.', 404);
+        }
+
+        if ((int) $child->account_id !== (int) $account->id || $child->status !== 'active') {
+            return ApiResponse::error('غير مصرح لك بالوصول إلى بيانات هذا الطفل.', 403);
+        }
+
+        return $child;
+    }
+
+    /**
+     * @return array{0: Account|null, 1: Child|null, 2: Subscription|null, 3: array<int, string>}|JsonResponse
+     */
+    private function resolveViewerContext(Request $request): array|JsonResponse
+    {
+        $account = $request->user('sanctum');
+        $activeChild = null;
+        if ($account && $account->role === 'parent') {
+            $resolved = $this->resolveParentActiveChild($request, $account);
+            if ($resolved instanceof JsonResponse) {
+                return $resolved;
+            }
+            $activeChild = $resolved;
+        }
+
+        [$activeSub, $allowedAgeGroups] = $account
+            ? $this->resolveAccessContext($account)
+            : [null, []];
+
+        return [$account, $activeChild, $activeSub, $allowedAgeGroups];
     }
 }

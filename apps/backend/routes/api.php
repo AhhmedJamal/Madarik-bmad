@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BadgeController;
 use App\Http\Controllers\Api\V1\ChildController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\QuizController;
 use App\Http\Controllers\Api\V1\ResultController;
@@ -34,11 +36,25 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/packages', [PackageController::class, 'index']);
     Route::post('/webhooks/payments/{gateway}', [WebhookController::class, 'handle']);
 
+    Route::get('/stories', [StoryController::class, 'index']);
+    Route::get('/stories/{story}', [StoryController::class, 'show']);
+    Route::get('/stories/{story}/pdf-download', [StoryController::class, 'pdfDownload']);
+    Route::get('/stories/{story}/pdf', [StoryController::class, 'pdfDownload']);
+
     Route::middleware(['auth:sanctum', 'role:free_client,parent', 'throttle:payment'])->group(function (): void {
         Route::post('/subscriptions/checkout', [SubscriptionController::class, 'checkout']);
     });
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/account', [AccountController::class, 'show']);
+        Route::patch('/account', [AccountController::class, 'update']);
+        Route::patch('/account/password', [AccountController::class, 'updatePassword']);
+        Route::post('/account/deactivate', [AccountController::class, 'deactivate'])->middleware('role:parent,free_client');
+
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::patch('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead']);
+
         Route::get('/subscription', [SubscriptionController::class, 'show']);
         Route::get('/subscription/history', [SubscriptionController::class, 'history'])->middleware('role:parent,free_client');
 
@@ -53,15 +69,14 @@ Route::prefix('v1')->group(function (): void {
 
         Route::middleware('role:parent')->group(function (): void {
             Route::get('/results/children', [ResultController::class, 'children']);
-            Route::middleware('active.child')->get('/results/child', [ResultController::class, 'child']);
+            Route::middleware('active.child')->group(function (): void {
+                Route::get('/results/child', [ResultController::class, 'child']);
+                Route::get('/results/child/export', [ResultController::class, 'export']);
+            });
         });
 
         Route::middleware('active.child')->group(function (): void {
-            Route::get('/stories', [StoryController::class, 'index']);
-            Route::get('/stories/{story}', [StoryController::class, 'show']);
             Route::post('/stories/{story}/start-reading', [StoryController::class, 'startReading']);
-            Route::get('/stories/{story}/pdf-download', [StoryController::class, 'pdfDownload']);
-            Route::get('/stories/{story}/pdf', [StoryController::class, 'pdfDownload']);
 
             Route::middleware('role:parent,school_student')->group(function (): void {
                 Route::get('/stories/{story}/quiz', [QuizController::class, 'show']);
