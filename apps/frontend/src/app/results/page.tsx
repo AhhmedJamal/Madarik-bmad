@@ -57,6 +57,7 @@ export default function ChildResultsPage() {
   const [levelFilter, setLevelFilter] = useState("");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [exporting, setExporting] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const requestSeqRef = useRef(0);
 
@@ -101,6 +102,57 @@ export default function ChildResultsPage() {
     };
   }, [loadResults]);
 
+  async function handleExportExcel() {
+    setExporting(true);
+    setErrorBanner(null);
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+      const token = typeof window !== "undefined" ? localStorage.getItem("madarik_token") : null;
+      const activeChildId = typeof window !== "undefined" ? localStorage.getItem("madarik_active_child_id") : null;
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (activeChildId) headers["X-Active-Child-Id"] = activeChildId;
+
+      const params = new URLSearchParams();
+      if (levelFilter.trim()) params.set("level", levelFilter.trim());
+      const qs = params.toString() ? `?${params.toString()}` : "";
+
+      const res = await fetch(`${apiBase}/results/child/export${qs}`, { headers });
+      if (res.status === 401) {
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("madarik_token");
+          window.location.href = "/login";
+        }
+        return;
+      }
+      if (!res.ok) {
+        let msg = "تعذر تصدير ملف Excel.";
+        try {
+          const json = await res.json();
+          if (json?.message) msg = json.message;
+        } catch {
+          // ignore parse errors
+        }
+        setErrorBanner(msg);
+        return;
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `child-results-${data?.child?.id ?? "report"}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setErrorBanner("تعذر الاتصال بالخادم أثناء تصدير الملف.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div dir="rtl" lang="ar" className="min-h-screen bg-surface-bg flex flex-col">
       <PortalTopbar badgesCount={data?.kpis.earned_badges} />
@@ -114,7 +166,15 @@ export default function ChildResultsPage() {
               متابعة القراءة، اختبارات الفهم القرائي، والأوسمة المكتسبة للطفل النشط.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={exporting || loading || !data}
+              onClick={handleExportExcel}
+              className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold disabled:opacity-50 hover:opacity-90"
+            >
+              {exporting ? "جارٍ التصدير..." : "تصدير Excel (.xlsx)"}
+            </button>
             <Link
               href="/results/children"
               className="px-4 py-2 rounded-lg border border-border-default bg-surface-card text-sm font-bold hover:bg-surface-subtle"

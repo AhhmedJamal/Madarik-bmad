@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BadgeController;
 use App\Http\Controllers\Api\V1\ChildController;
@@ -39,6 +40,11 @@ Route::prefix('v1')->group(function (): void {
     });
 
     Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/account', [AccountController::class, 'show']);
+        Route::patch('/account', [AccountController::class, 'update']);
+        Route::patch('/account/password', [AccountController::class, 'updatePassword']);
+        Route::post('/account/deactivate', [AccountController::class, 'deactivate'])->middleware('role:parent,free_client');
+
         Route::get('/subscription', [SubscriptionController::class, 'show']);
         Route::get('/subscription/history', [SubscriptionController::class, 'history'])->middleware('role:parent,free_client');
 
@@ -53,7 +59,10 @@ Route::prefix('v1')->group(function (): void {
 
         Route::middleware('role:parent')->group(function (): void {
             Route::get('/results/children', [ResultController::class, 'children']);
-            Route::middleware('active.child')->get('/results/child', [ResultController::class, 'child']);
+            Route::middleware('active.child')->group(function (): void {
+                Route::get('/results/child', [ResultController::class, 'child']);
+                Route::get('/results/child/export', [ResultController::class, 'export']);
+            });
         });
 
         Route::middleware('active.child')->group(function (): void {
